@@ -153,6 +153,11 @@
     <div class="panel">
       <div class="settings">
         <div>
+          <label for="voiceSelect">声の種類</label>
+          <select id="voiceSelect"></select>
+        </div>
+
+        <div>
           <label for="speed">読む速さ <span id="speedValue">0.76</span></label>
           <input id="speed" type="range" min="0.6" max="1.0" step="0.01" value="0.76">
         </div>
@@ -309,8 +314,12 @@
         utterance.rate = rate;
         utterance.pitch = pitch;
         utterance.volume = volume;
-        const voice = getVoice();
-        if (voice) utterance.voice = voice;
+        if (selectedVoice) {
+          utterance.voice = selectedVoice;
+          utterance.lang = selectedVoice.lang;
+        } else {
+          utterance.lang = 'ja-JP';
+        }
         utterance.onend = () => resolve();
         utterance.onerror = () => resolve();
         window.speechSynthesis.speak(utterance);
@@ -431,6 +440,37 @@
 
     // 音声一覧の読み込みを促す
     window.speechSynthesis.onvoiceschanged = () => {};
-  </script>
+  
+    let voices = [];
+    let selectedVoice = null;
+    const voiceSelect = document.getElementById('voiceSelect');
+
+    function loadVoices() {
+      voices = window.speechSynthesis.getVoices();
+      if (!voiceSelect) return;
+      voiceSelect.innerHTML = "";
+      voices.forEach((v, i) => {
+        const option = document.createElement("option");
+        option.value = i;
+        option.textContent = v.name + " (" + v.lang + ")";
+        voiceSelect.appendChild(option);
+      });
+      const jaIndex = voices.findIndex(v => v.lang && v.lang.startsWith("ja"));
+      if (jaIndex >= 0) {
+        voiceSelect.value = jaIndex;
+        selectedVoice = voices[jaIndex];
+      }
+    }
+
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+
+    if (voiceSelect) {
+      voiceSelect.addEventListener("change", () => {
+        selectedVoice = voices[voiceSelect.value];
+      });
+    }
+
+</script>
 </body>
 </html>
