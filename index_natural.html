@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>のりものかるた 読み手</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent2: #16a34a;
+      --danger: #dc2626;
+      --border: #e5e7eb;
+      --shadow: 0 10px 30px rgba(0,0,0,0.08);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 16px 0 32px;
+    }
+    h1 {
+      font-size: 28px;
+      margin: 8px 0 8px;
+    }
+    .sub {
+      color: var(--muted);
+      margin-bottom: 16px;
+      line-height: 1.6;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card {
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      white-space: pre-line;
+      font-size: clamp(26px, 6vw, 42px);
+      line-height: 1.8;
+      letter-spacing: 0.04em;
+    }
+    .kana {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .controls.secondary {
+      margin-top: 12px;
+    }
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 16px;
+      padding: 16px 14px;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+      min-height: 62px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .start { background: var(--accent2); }
+    .next { background: var(--accent); }
+    .repeat { background: #f59e0b; }
+    .stop { background: var(--danger); }
+    .ghost {
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .settings {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    label {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      font-size: 15px;
+    }
+    .status {
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+    .small {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>のりものかるた 読み手</h1>
+    <div class="sub">iPhone向けの自然読み上げ版です。最初に「スタート」を押すと、札をランダムに読みます。</div>
+
+    <div class="panel">
+      <div class="kana">のりものかるた</div>
+      <div id="card" class="card">スタートを押してください</div>
+    </div>
+
+    <div class="panel">
+      <div class="controls">
+        <button id="startBtn" class="start">スタート</button>
+        <button id="nextBtn" class="next">次</button>
+      </div>
+      <div class="controls secondary">
+        <button id="repeatBtn" class="repeat">もう一回</button>
+        <button id="stopBtn" class="stop">止める</button>
+      </div>
+      <div class="controls secondary">
+        <button id="voiceBtn" class="ghost">音声コマンド開始</button>
+        <button id="voiceStopBtn" class="ghost">音声コマンド停止</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="settings">
+        <div>
+          <label for="speed">読む速さ <span id="speedValue">0.76</span></label>
+          <input id="speed" type="range" min="0.6" max="1.0" step="0.01" value="0.76">
+        </div>
+        <div>
+          <label for="pause">句のあいだ <span id="pauseValue">700</span> ms</label>
+          <input id="pause" type="range" min="300" max="1200" step="50" value="700">
+        </div>
+        <div>
+          <label for="pauseLast">札のあと <span id="pauseLastValue">1100</span> ms</label>
+          <input id="pauseLast" type="range" min="600" max="1800" step="50" value="1100">
+        </div>
+        <div class="row">
+          <span>同じ札を1巡で重複させない</span>
+          <strong>ON</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel status" id="status">待機中</div>
+    <div class="small">音声が不自然なときは、iPhoneの「設定 → アクセシビリティ → 読み上げコンテンツ → 声」で高品質音声を入れると改善しやすいです。</div>
+  </div>
+
+  <script>
+    const cards = [
+      ["あさま", "はしるよ", "ながのしんかんせん"],
+      ["いどうはんばいしゃ", "うごく", "おみせやさん"],
+      ["うちゅうせん", "ちきゅうを みおろす", "うちゅうから"],
+      ["えのしま でんてつ", "うみべを はしる"],
+      ["おうとばい", "せまい どうろも", "すいすい はしる"],
+      ["かしおぺあ", "ゆったり ねむれる", "たびの れっしゃ"],
+      ["かぬう", "のんびり", "かわを ゆく"],
+      ["かるたを しよう", "のりもの", "わかるかな"],
+      ["きゅうきゅうしゃ", "びょういんへ", "おおいそぎ"],
+      ["くれえんしゃ", "おもたい にもつを", "つりあげる"],
+      ["けいびてい", "みなとを", "ぱとろーる"],
+      ["こうそくぱとかあ", "すぴいどいはん", "つかまえる"],
+      ["さんだあばあど", "おおさかの", "とっきゅうれっしゃ"],
+      ["しょうぼうしゃ", "かじが おきたら", "しゅつどうだ"],
+      ["すーぱーあづま", "はしるよ", "あきたしんかんせん"],
+      ["せいそうしゃ", "たくさんの ごみが", "つめるよ"],
+      ["せんすいてい", "うみの そこへ", "もぐる"],
+      ["そにっく", "はかたの", "とっきゅうれっしゃ"],
+      ["たくしい", "いきさきは", "どちらですか"],
+      ["ちばとしものれーる", "あたまの うえが", "れーる"],
+      ["つばめ", "はしるよ", "きゅうしゅうしんかんせん"],
+      ["てれびちゅうけいしゃ", "まちへ でて", "さつえいだ"],
+      ["とらっく", "にもつを はこぶのが", "しごとだよ"],
+      ["なりたえくすぷれす", "まちと くうこうを", "むすぶ"],
+      ["にかいだてばす", "ながめが よくて", "いい きぶん"],
+      ["ねつききゅう", "そらに うかぶよ", "ふんわりと"],
+      ["のぞみ", "とうかいどう さんよう", "しんかんせん"],
+      ["はやぶさ", "はしるよ", "とうほくしんかんせん"],
+      ["ひこうき", "とおくの くにまで", "そらの たび"],
+      ["ふぉおくりふと", "おもたい にもつを", "らくらく うごかす"],
+      ["ぶるどうざあ", "でこぼこ じめんを", "たいらに するよ"],
+      ["へりこぷたあ", "ぷぺぺら まわして", "まいあがる"],
+      ["ほいーるろうだあ", "つちを がばっと", "すくいあげる"],
+      ["まうんてんばいく", "でこぼこみちも", "らくらく はしれる"],
+      ["めとろ", "じめんの したを", "はしるよ"],
+      ["もーたあぼおと", "みずしぶきを あげて", "すすむよ"],
+      ["むうんろうばあ", "つきの せかいを", "たんけんだ"],
+      ["やかたぶね", "みずの うえで", "ぱあてぃだ"],
+      ["ゆうびんしゃ", "みんなに てがみを", "とどけるよ"],
+      ["よっと", "すいすい", "うみを ゆく"],
+      ["らっせるしゃ", "せっせと", "ゆきかき"],
+      ["りふとしゃ", "たかい ばしょにも", "てが とどく"],
+      ["れっかあしゃ", "うごけない くるまを", "たすけるよ"],
+      ["ろけっと", "はっしゃ", "うちゅうを めざせ"],
+      ["わごんしゃ", "みんなで", "きゃんぷに しゅっぱつだ"],
+      ["みにぱとかあ", "こうつういはんを", "とりしまる"],
+      ["めとろ", "じめんの したを はしるよ"]
+    ];
+
+    // 重複補正とフラット化
+    const normalizedCards = [];
+    const seen = new Set();
+    for (const lines of cards) {
+      const key = lines.join("\n");
+      if (!seen.has(key)) {
+        seen.add(key);
+        normalizedCards.push(lines);
+      }
+    }
+
+    const cardEl = document.getElementById('card');
+    const statusEl = document.getElementById('status');
+    const speedEl = document.getElementById('speed');
+    const pauseEl = document.getElementById('pause');
+    const pauseLastEl = document.getElementById('pauseLast');
+    const speedValueEl = document.getElementById('speedValue');
+    const pauseValueEl = document.getElementById('pauseValue');
+    const pauseLastValueEl = document.getElementById('pauseLastValue');
+
+    let deck = [];
+    let currentCard = null;
+    let isSpeaking = false;
+    let generation = 0;
+    let recognition = null;
+
+    function updateLabels() {
+      speedValueEl.textContent = Number(speedEl.value).toFixed(2);
+      pauseValueEl.textContent = pauseEl.value;
+      pauseLastValueEl.textContent = pauseLastEl.value;
+    }
+    updateLabels();
+    speedEl.addEventListener('input', updateLabels);
+    pauseEl.addEventListener('input', updateLabels);
+    pauseLastEl.addEventListener('input', updateLabels);
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function refillDeck() {
+      deck = shuffle([...normalizedCards]);
+    }
+
+    function nextRandomCard() {
+      if (deck.length === 0) refillDeck();
+      return deck.pop();
+    }
+
+    function renderCard(lines) {
+      cardEl.textContent = lines.join('\n');
+    }
+
+    function stopSpeaking() {
+      generation++;
+      isSpeaking = false;
+      window.speechSynthesis.cancel();
+      statusEl.textContent = '停止しました';
+    }
+
+    function wait(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find(v => v.lang === 'ja-JP' && /Kyoko|Otoya|Japanese/i.test(v.name));
+      if (preferred) return preferred;
+      return voices.find(v => v.lang === 'ja-JP') || null;
+    }
+
+    function speakChunk(text, rate, pitch, volume, myGen) {
+      return new Promise((resolve) => {
+        if (myGen !== generation) return resolve();
+        const utterance = new SpeechSynthesisUtterance(text + '。');
+        utterance.lang = 'ja-JP';
+        utterance.rate = rate;
+        utterance.pitch = pitch;
+        utterance.volume = volume;
+        const voice = getVoice();
+        if (voice) utterance.voice = voice;
+        utterance.onend = () => resolve();
+        utterance.onerror = () => resolve();
+        window.speechSynthesis.speak(utterance);
+      });
+    }
+
+    async function speakNatural(lines) {
+      generation++;
+      const myGen = generation;
+      isSpeaking = true;
+      window.speechSynthesis.cancel();
+
+      const baseRate = Number(speedEl.value);
+      const pauseMs = Number(pauseEl.value);
+      const pauseLastMs = Number(pauseLastEl.value);
+
+      statusEl.textContent = '読み上げ中...';
+
+      const patterns = [
+        { rate: baseRate - 0.06, pitch: 1.02, volume: 1.0 },
+        { rate: baseRate, pitch: 1.00, volume: 1.0 },
+        { rate: baseRate - 0.02, pitch: 1.05, volume: 1.0 }
+      ];
+
+      for (let i = 0; i < lines.length; i++) {
+        if (myGen !== generation) return;
+        const line = lines[i].trim();
+        if (!line) continue;
+        const cfg = patterns[Math.min(i, patterns.length - 1)];
+        await speakChunk(line, Math.max(0.6, cfg.rate), cfg.pitch, cfg.volume, myGen);
+        if (myGen !== generation) return;
+        await wait(i === lines.length - 1 ? pauseLastMs : pauseMs);
+      }
+
+      if (myGen !== generation) return;
+      isSpeaking = false;
+      statusEl.textContent = '待機中（「次」で次の札）';
+    }
+
+    async function playCard(lines) {
+      currentCard = lines;
+      renderCard(lines);
+      await speakNatural(lines);
+    }
+
+    function startGame() {
+      refillDeck();
+      playCard(nextRandomCard());
+    }
+
+    function nextCard() {
+      playCard(nextRandomCard());
+    }
+
+    function repeatCard() {
+      if (!currentCard) return;
+      playCard(currentCard);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      startGame();
+    });
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      nextCard();
+    });
+    document.getElementById('repeatBtn').addEventListener('click', () => {
+      repeatCard();
+    });
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      stopSpeaking();
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ja-JP';
+      recognition.continuous = true;
+      recognition.interimResults = false;
+
+      recognition.onresult = (event) => {
+        const text = event.results[event.results.length - 1][0].transcript.trim();
+        if (text.includes('次')) {
+          nextCard();
+        } else if (text.includes('もう一回')) {
+          repeatCard();
+        } else if (text.includes('止める') || text.includes('ストップ') || text.includes('終わり')) {
+          stopSpeaking();
+        }
+      };
+
+      recognition.onerror = () => {
+        statusEl.textContent = '音声コマンドでエラーが出ました。ボタン操作はそのまま使えます。';
+      };
+
+      document.getElementById('voiceBtn').addEventListener('click', () => {
+        try {
+          recognition.start();
+          statusEl.textContent = '音声コマンド待機中（次 / もう一回 / 止める）';
+        } catch (e) {
+          statusEl.textContent = '音声コマンドはこの環境で開始できませんでした。';
+        }
+      });
+
+      document.getElementById('voiceStopBtn').addEventListener('click', () => {
+        try {
+          recognition.stop();
+          statusEl.textContent = '音声コマンド停止';
+        } catch (e) {
+          statusEl.textContent = '音声コマンドは停止済みです。';
+        }
+      });
+    } else {
+      document.getElementById('voiceBtn').disabled = true;
+      document.getElementById('voiceStopBtn').disabled = true;
+      document.getElementById('voiceBtn').textContent = '音声コマンド非対応';
+      document.getElementById('voiceStopBtn').textContent = '音声コマンド非対応';
+    }
+
+    // 音声一覧の読み込みを促す
+    window.speechSynthesis.onvoiceschanged = () => {};
+  </script>
+</body>
+</html>
