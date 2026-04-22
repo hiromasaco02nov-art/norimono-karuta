@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>のりものかるた 読み手（自然版＋声選択）</title>
+<style>
+body { font-family: sans-serif; padding: 20px; }
+button { font-size: 20px; padding: 12px 18px; margin: 5px; }
+select { font-size: 16px; padding: 6px; }
+#card { font-size: 28px; margin-top: 20px; white-space: pre-line; }
+</style>
+</head>
+<body>
+
+<h2>のりものかるた 読み手</h2>
+
+<div>
+<button onclick="start()">スタート</button>
+<button onclick="nextCard()">次</button>
+<button onclick="repeat()">もう一回</button>
+</div>
+
+<div style="margin-top:10px;">
+<label>声を選ぶ：</label>
+<select id="voiceSelect"></select>
+</div>
+
+<div id="card">ここに表示</div>
+
+<script>
+const cards = [
+"ねつききゅう\nそらに うかぶよ\nふんわりと",
+"えのしま でんてつ\nうみべを はしる",
+"しょうぼうしゃ\nかじが おきたら\nしゅつどうだ",
+"はやぶさ\nはしるよ\nとうほくしんかんせん",
+"ろけっと\nはっしゃ\nうちゅうを めざせ"
+];
+
+let deck = [];
+let current = "";
+let voices = [];
+let selectedVoice = null;
+
+const voiceSelect = document.getElementById("voiceSelect");
+const cardDiv = document.getElementById("card");
+
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+  voiceSelect.innerHTML = "";
+  voices.forEach((v, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = v.name + " (" + v.lang + ")";
+    voiceSelect.appendChild(opt);
+  });
+  const jaIndex = voices.findIndex(v => v.lang.startsWith("ja"));
+  if (jaIndex >= 0) {
+    voiceSelect.value = jaIndex;
+    selectedVoice = voices[jaIndex];
+  }
+}
+
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+voiceSelect.addEventListener("change", () => {
+  selectedVoice = voices[voiceSelect.value];
+});
+
+function shuffle() {
+  deck = [...cards];
+}
+
+function pick() {
+  if (deck.length === 0) shuffle();
+  const i = Math.floor(Math.random() * deck.length);
+  return deck.splice(i,1)[0];
+}
+
+function speak(text) {
+  speechSynthesis.cancel();
+  const parts = text.split("\n");
+  let i = 0;
+
+  function next() {
+    if (i >= parts.length) return;
+
+    const u = new SpeechSynthesisUtterance(parts[i] + "。");
+    u.rate = 0.75;
+    u.pitch = 1.1;
+
+    if (selectedVoice) {
+      u.voice = selectedVoice;
+      u.lang = selectedVoice.lang;
+    }
+
+    u.onend = () => {
+      i++;
+      setTimeout(next, 700);
+    };
+
+    speechSynthesis.speak(u);
+  }
+
+  next();
+}
+
+function start() {
+  shuffle();
+  nextCard();
+}
+
+function nextCard() {
+  current = pick();
+  cardDiv.textContent = current;
+  speak(current);
+}
+
+function repeat() {
+  if (current) speak(current);
+}
+</script>
+
+</body>
+</html>
